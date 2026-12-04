@@ -67,7 +67,7 @@ named Docker volume `wordpress_db`.
 | Layer | Details |
 | --- | --- |
 | PHP extensions (bundled) | `pdo_mysql`, `mysqli`, `exif`, `gd` (freetype + jpeg), `sockets`, `calendar`, `intl`, `zip`, `mbstring`; OPcache is part of the PHP core since 8.5 |
-| PHP extensions (PECL, pinned) | `redis` 6.3.0, `mongodb` 2.5.8, `memcached` 3.4.0, `imagick` 3.8.1 |
+| PHP extensions (PECL, pinned) | `redis` 6.3.0, `mongodb` 2.5.10, `memcached` 3.4.0, `imagick` 3.8.1 |
 | Web server | OpenResty `1.31.9.1` (nginx 1.31.9), built from source; tarball verified by SHA256 |
 | NGINX modules | `http_ssl`, `http_v2`, `http_realip`, `http_flv`, `http_mp4`, `http_sub`, `http_stub_status`, LuaJIT, PCRE JIT, plus the modules bundled with OpenResty (no third-party modules) |
 | NGINX modules removed | `http_ssi`, `http_uwsgi`, `http_scgi` |
@@ -410,13 +410,15 @@ These are properties of the stack as shipped. Address them before any internet-f
 | Old root password remains in git history | Anyone with the repository can read it | Rotate it on existing installations; see [Database Credentials](#upgrading-an-installation-that-used-the-old-docker-composeyml) |
 | No TLS | Traffic and wp-admin credentials in cleartext | Terminate TLS on a reverse proxy in front, or enable `http_ssl` (already compiled in) with certificates; then enable HSTS in [nginx.conf](nginx.conf) |
 | Default `index.php` exposes `phpinfo()` via `?printinfo` | Leaks paths, extensions, and configuration | Present only when `html/` is empty; ensure the document root is always populated |
-| Build toolchain (`$PHPIZE_DEPS`, `-dev` packages) stays in the final image | Larger image and attack surface | Move extension builds to a multi-stage build |
 | Two processes in one container | Supervised by `start.sh`, but restarts are whole-container | Acceptable for single-node use; split for orchestrated environments |
 
 ---
 
 ## Known Limitations
 
+- **No compiler in the image.** The build toolchain (`$PHPIZE_DEPS`, `-dev` packages) is removed
+  in the same layer that compiles the PHP extensions. To add an extension in a derived image,
+  install `$PHPIZE_DEPS` and the needed `-dev` packages, build, and remove them in one `RUN`.
 - **`install.sh` is Linux-only.** It calls `hostname -I`, which does not exist on macOS/BSD;
   the script still provisions the stack, but the final URL line will be empty. Browse to
   `http://localhost:8888` instead.

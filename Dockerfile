@@ -13,46 +13,66 @@ ARG ALPINE_VERSION=3.24
 FROM php:${PHP_VERSION}-fpm-alpine${ALPINE_VERSION}
 
 #### PHP extensions ##############################
-RUN apk add --update --no-cache --virtual .ext-deps \
+# The build toolchain and -dev headers (.ext-deps) are installed, used and
+# removed inside this single RUN. Removing them in a later layer would not
+# shrink the image, and a compiler in a production image helps an attacker who
+# already has code execution. The shared libraries the compiled extensions link
+# against are detected with scanelf and kept as .php-ext-rundeps.
+# To compile another extension in a derived image, reinstall $PHPIZE_DEPS.
+#
+# PHP >= 8.5 compiles OPcache into the core, so it is no longer installed here.
+# WordPress needs mbstring for multibyte (e.g. Thai) text. It is built into the
+# 8.5 images; the php:8.6 images dropped it, so build it only when missing.
+#
+# PECL versions are pinned for reproducible builds; bump deliberately.
+RUN set -eux; \
+    apk add --no-cache --virtual .ext-deps \
         $PHPIZE_DEPS \
         libjpeg-turbo-dev \
         libwebp-dev \
         libpng-dev \
         freetype-dev \
-        openssl-dev pcre2-dev pcre2-tools pcre2 \
-        libmemcached zlib cyrus-sasl libmemcached-dev zlib-dev cyrus-sasl-dev \
+        openssl-dev pcre2-dev \
+        libmemcached-dev zlib-dev cyrus-sasl-dev \
         libzip-dev imagemagick-dev \
-        libjpeg-turbo-dev libjpeg libjpeg-turbo \
         icu-dev \
         oniguruma-dev \
-        linux-headers
-
-# PHP >= 8.5 compiles OPcache into the core, so it is no longer installed here.
-# WordPress needs mbstring for multibyte (e.g. Thai) text. It is built into the
-# 8.5 images; the php:8.6 images dropped it, so build it only when missing.
-RUN \
-    docker-php-ext-configure pdo_mysql && \
-    docker-php-ext-configure exif && \
-    docker-php-ext-configure zip && \
-    docker-php-ext-configure gd --with-freetype --with-jpeg && \
-    docker-php-ext-configure sockets && \
-    docker-php-ext-configure intl && \
-    docker-php-ext-install pdo_mysql exif gd sockets mysqli calendar intl zip && \
-    { php -m | grep -qx mbstring || docker-php-ext-install mbstring; }
-
-# Pinned for reproducible builds; bump deliberately.
-RUN \
-    pecl install redis-6.3.0 && \
-    pecl install mongodb-2.5.8 && \
-    pecl install memcached-3.4.0 && \
-    pecl install imagick-3.8.1 && \
-    pecl clear-cache && \
-    docker-php-ext-enable redis.so && \
-    docker-php-ext-enable mongodb.so && \
-    docker-php-ext-enable memcached.so && \
-    docker-php-ext-enable imagick.so && \
-    docker-php-ext-enable intl && \
-    docker-php-source delete
+        linux-headers; \
+    \
+    docker-php-ext-configure pdo_mysql; \
+    docker-php-ext-configure exif; \
+    docker-php-ext-configure zip; \
+    docker-php-ext-configure gd --with-freetype --with-jpeg; \
+    docker-php-ext-configure sockets; \
+    docker-php-ext-configure intl; \
+    docker-php-ext-install pdo_mysql exif gd sockets mysqli calendar intl zip; \
+    php -m | grep -qx mbstring || docker-php-ext-install mbstring; \
+    \
+    pecl install redis-6.3.0; \
+    pecl install mongodb-2.5.10; \
+    pecl install memcached-3.4.0; \
+    pecl install imagick-3.8.1; \
+    pecl clear-cache; \
+    docker-php-ext-enable redis.so mongodb.so memcached.so imagick.so; \
+    docker-php-source delete; \
+    rm -rf /tmp/pear; \
+    \
+    runDeps="$( \
+        scanelf --needed --nobanner --format '%n#p' --recursive /usr/local/lib/php/extensions \
+            | tr ',' '\n' \
+            | sort -u \
+            | awk 'system("[ -e /usr/local/lib/" $1 " ]") == 0 { next } { print "so:" $1 }' \
+    )"; \
+    apk add --no-cache --virtual .php-ext-rundeps $runDeps; \
+    apk del --no-network .ext-deps; \
+    \
+    # Fail the build if any extension lost a library it needs.
+    php -m > /dev/null 2> /tmp/php-startup.err; \
+    if [ -s /tmp/php-startup.err ]; then cat /tmp/php-startup.err >&2; exit 1; fi; \
+    rm -f /tmp/php-startup.err; \
+    for ext in pdo_mysql mysqli exif gd sockets calendar intl zip mbstring redis mongodb memcached imagick; do \
+        php -m | grep -qix "$ext" || { echo "missing PHP extension: $ext" >&2; exit 1; }; \
+    done
 
 ####  Setup OpenResty ###################
 # 1.31.9.1 (2026-11-23) bundles nginx 1.31.9, which fixes CVE-2026-123007,
@@ -80,7 +100,7 @@ RUN echo "Install Timezone ===========>>" \
 RUN echo "==> Installing dependencies..." \
  && apk update \
  && apk add --virtual build-deps \
-    make gcc musl-dev \
+    make gcc musl-dev linux-headers \
     pcre2-dev openssl-dev zlib-dev ncurses-dev readline-dev \
     curl perl wget \
  && mkdir -p /root/ngx_openresty \
@@ -128,7 +148,7 @@ RUN echo "==> Installing dependencies..." \
  && ln -sf $OPENRESTY_PREFIX/luajit/bin/luajit-* /usr/local/bin/lua \
  && apk del build-deps tzdata \
  && apk update && apk upgrade \
- && apk add pcre2 openssl libcrypto3 libssl3 libgcc libstdc++ libuuid curl imagemagick ghostscript \
+ && apk add pcre2 openssl libcrypto3 libssl3 libgcc libstdc++ libuuid curl imagemagick ghostscript perl \
  && rm -rf /var/cache/apk/* \
  && rm -rf /root/ngx_openresty \
  && rm -f $NGINX_PREFIX/conf/*.default \
