@@ -69,8 +69,8 @@ named Docker volume `wordpress_db`.
 | PHP extensions (bundled) | `pdo_mysql`, `mysqli`, `exif`, `gd` (freetype + jpeg), `sockets`, `calendar`, `intl`, `zip`, `mbstring`; OPcache is part of the PHP core since 8.5 |
 | PHP extensions (PECL, pinned) | `redis` 6.3.0, `mongodb` 2.5.10, `memcached` 3.4.0, `imagick` 3.8.1 |
 | Web server | OpenResty `1.31.9.1` (nginx 1.31.9), built from source; tarball verified by SHA256 |
-| NGINX modules | `http_ssl`, `http_v2`, `http_realip`, `http_flv`, `http_mp4`, `http_sub`, `http_stub_status`, LuaJIT, PCRE JIT, plus the modules bundled with OpenResty (no third-party modules) |
-| NGINX modules removed | `http_ssi`, `http_uwsgi`, `http_scgi` |
+| NGINX modules | `http_ssl`, `http_v2`, `http_realip`, `http_sub`, `http_stub_status`, LuaJIT, PCRE JIT, plus the modules bundled with OpenResty (no third-party modules) |
+| NGINX modules removed | `http_ssi`, `http_uwsgi`, `http_scgi`; `http_mp4` and `http_flv` are not built (no pseudo-streaming; `.mp4`/`.flv` files are still served as static files) |
 | Tooling | Composer (global, `/usr/local/bin/composer`), `resty`, `lua`, ImageMagick, Ghostscript, curl |
 | Timezone | `Asia/Bangkok` (set by the `TIMEZONE` `ENV` in the Dockerfile) |
 
