@@ -62,7 +62,7 @@ named Docker volume `wordpress_db`.
 
 ## What Is Inside the Image
 
-**Base:** `php:8.5.13-fpm-alpine3.24` (exact version pinned via `ARG PHP_VERSION` / `ARG ALPINE_VERSION`)
+**Base:** `php:8.5.14-fpm-alpine3.24` (exact version pinned via `ARG PHP_VERSION` / `ARG ALPINE_VERSION`)
 
 | Layer | Details |
 | --- | --- |
@@ -307,7 +307,7 @@ it is the precondition for PHP-FPM request smuggling CVE-2026-129289.
 
 | Name | Kind | Default | Purpose |
 | --- | --- | --- | --- |
-| `PHP_VERSION` / `ALPINE_VERSION` | `ARG` | `8.5.13` / `3.24` | base image `php:<PHP_VERSION>-fpm-alpine<ALPINE_VERSION>` |
+| `PHP_VERSION` / `ALPINE_VERSION` | `ARG` | `8.5.14` / `3.24` | base image `php:<PHP_VERSION>-fpm-alpine<ALPINE_VERSION>` |
 | `OPENRESTY_VERSION` / `OPENRESTY_SHA256` | `ENV` | `1.31.9.1` / pinned | OpenResty release to compile and its checksum |
 | `OPENRESTY_PREFIX` | `ENV` | `/opt/openresty` | install prefix |
 | `NGINX_CONF` | `ENV` | `/opt/openresty/nginx/conf` | where `nginx.conf` is copied |
