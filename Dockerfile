@@ -83,6 +83,14 @@ RUN set -eux; \
 # pseudo-streaming (the `mp4`/`flv` directives), and the mp4 module alone had
 # three CVEs in 2026 (CVE-2026-27784, CVE-2026-32647, CVE-2026-141138).
 # .mp4/.flv files are still served as ordinary static files.
+#
+# Still unpatched in nginx 1.31.9: CVE-2026-132779 (fixed in nginx 1.31.10),
+# CVE-2026-137663, CVE-2026-141128, CVE-2026-141132, CVE-2026-141133,
+# CVE-2026-141135 and CVE-2026-141138 (fixed in nginx 1.31.11). As of
+# 2026-12-21 no OpenResty release bundles those fixes. nginx.conf as shipped
+# avoids every condition they need; its header lists the directives to leave
+# off until then, which also applies to configs copied in by derived images.
+# Bump OPENRESTY_VERSION as soon as a release bundles nginx 1.31.11 or later.
 ENV OPENRESTY_VERSION=1.31.9.1
 ENV OPENRESTY_SHA256=71d49935bdc186dafc1f4b0a8ba44dba1bf4abc8ca52d4621f2039ec8fdcc95f
 ENV OPENRESTY_PREFIX=/opt/openresty
